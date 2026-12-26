@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Churn check</title>
+    <style>
+      body { max-width: 680px; margin: 0 auto; padding: 32px 20px; background: #ffffff; color: #1b1b1b; font: 16px/1.5 Helvetica, Arial, sans-serif; }
+      h1 { margin: 0 0 8px; font-size: 26px; line-height: 1.25; }
+      h2 { margin: 36px 0 8px; font-size: 18px; }
+      p { margin: 0 0 12px; }
+      .period { color: #595959; }
+      .scroll { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid #dddddd; text-align: left; }
+      .number { text-align: right; font-variant-numeric: tabular-nums; }
+      .total { font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="period">March 2027</p>
+      <h1>Six customers left, and four of them because a payment failed</h1>
+      <p>One or two sentences on what that means, and whether it is unusual.</p>
+
+      <h2>Customers</h2>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th scope="col">Paying customers</th><th scope="col" class="number">January</th><th scope="col" class="number">February</th><th scope="col" class="number">March</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">At the start</th><td class="number">112</td><td class="number">118</td><td class="number">121</td></tr>
+            <tr><th scope="row">New</th><td class="number">9</td><td class="number">7</td><td class="number">8</td></tr>
+            <tr><th scope="row">Came back</th><td class="number">1</td><td class="number">0</td><td class="number">1</td></tr>
+            <tr><th scope="row">Chose to leave</th><td class="number">3</td><td class="number">3</td><td class="number">2</td></tr>
+            <tr><th scope="row">Payment failed</th><td class="number">1</td><td class="number">1</td><td class="number">4</td></tr>
+            <tr class="total"><th scope="row">At the end</th><td class="number">118</td><td class="number">121</td><td class="number">124</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Why they left</h2>
+      <ul>
+        <li>The main reason, how many people it was, and how you know.</li>
+        <li>The next one. Say when it is a guess.</li>
+      </ul>
+
+      <h2>What to try</h2>
+      <ol>
+        <li>One thing, who could do it, and how you will see next month whether it helped.</li>
+      </ol>
+
+      <h2>How this was counted</h2>
+      <p>The sources, and anything you left out or weren't sure about.</p>
+    </main>
+  </body>
+</html>
