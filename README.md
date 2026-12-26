@@ -39,7 +39,7 @@ nothing to report.
 ## The format
 
 A template is a folder in [`templates/`](templates). The name of the folder is
-its id, and never changes.
+its id, of at most 100 characters, and never changes. There can be 200 of them.
 
 ```
 templates/product-update-email/
@@ -72,7 +72,9 @@ What the agent should do, step by step, and what to hand back.
 
 The fields are written as above, without quotes or comments. The description is
 Markdown of at most 4,000 characters, without HTML. Every paragraph and list
-item is on one line, because Back Office shows each line break.
+item is on one line, because Back Office shows each line break. A block of code
+starts with ```` ``` ```` at the beginning of a line, with at most one word after
+it.
 
 A schedule is one of these, on a 24-hour clock:
 
@@ -86,6 +88,9 @@ and the day of the month is at most 28, which every month has.
 Next to `template.md` there can be up to 5 files of at most 50 KB, in `.html`,
 `.md`, `.txt` or `.csv`. People and agents can read all of these in Back Office.
 The description says what each one is for, with its name in backticks.
+
+No text has more than 3 empty lines or 40 spaces in a row, so that nothing is
+pushed out of sight. In `.html` files, each tag is on one line.
 
 ## For apps: index.json
 
@@ -105,7 +110,7 @@ https://raw.githubusercontent.com/cloudexible-labs/back-office-templates/main/in
       "title": "Product update email",
       "summary": "An email that tells your users what is new since the last one.",
       "schedule": { "unit": "month", "interval": 1, "day": 3, "time": "09:00" },
-      "needs": ["Your release notes or merged pull requests (read access)"],
+      "needs": ["Your release notes or merged pull requests (read access)", "…"],
       "labels": ["marketing"],
       "description": "Write one email about …", // Markdown
       "files": [

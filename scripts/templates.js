@@ -2,7 +2,12 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+// Back Office leaves out what is over its own limits, without saying which. So
+// these, and everything that is checked here, are at least as strict as that.
 export const LIMITS = {
+  templates: 200,
+  /** Of a folder, and of a file with its ending. */
+  name: 100,
   title: 80,
   summary: 160,
   needs: 6,
@@ -15,6 +20,10 @@ export const LIMITS = {
   /** In bytes. */
   file: 50_000,
   index: 1_000_000,
+  /** Lines with nothing on them, one after the other. */
+  emptyLines: 3,
+  /** In a row. More could push text out of sight. */
+  spaces: 40,
 };
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -29,6 +38,12 @@ const TAGS = new Set(
     " ",
   ),
 );
+const DOCTYPE = /^<!doctype html>/i;
+/** All of a tag, with its quotes in pairs and on one line. */
+const TAG = /^<\/?[a-z](?:"[^"\n]*"|'[^'\n]*'|[^"'>\n])*>/i;
+/** Styles that leave text on the page where nobody sees it. */
+const HIDES =
+  /display\s*:\s*none|visibility\s*:\s*hidden|(?:font(?:-size)?|opacity)\s*:\s*0*\.?0+(?![\d.])/i;
 const ENTITIES = ["amp", "lt", "gt", "quot", "nbsp", "middot", "copy"];
 
 /** Everything in the folder, and what is wrong with it, as lines to print. */
@@ -41,6 +56,8 @@ export function readTemplates(folder) {
     // Links to other places are neither a folder nor a file here.
     if (!entry.isDirectory() || !NAME.test(entry.name)) {
       report(entry.name, "only folders go here, named like-this");
+    } else if (entry.name.length > LIMITS.name) {
+      report(entry.name, `has a name of over ${LIMITS.name} characters`);
     } else {
       const template = readTemplate(
         join(folder, entry.name),
@@ -56,6 +73,9 @@ export function readTemplates(folder) {
 
 /** The one file an app reads, or why it can't be made. */
 export function toIndex(templates) {
+  if (templates.length > LIMITS.templates) {
+    return { problem: `there can be at most ${LIMITS.templates} templates` };
+  }
   const text = `${JSON.stringify({ version: 1, templates }, null, 2)}\n`;
   return Buffer.byteLength(text) > LIMITS.index
     ? { problem: `index.json would be over ${LIMITS.index} bytes` }
@@ -71,6 +91,10 @@ function readTemplate(folder, id, report) {
       report(where, "only .html, .md, .txt and .csv files, named like-this.md");
       continue;
     }
+    if (entry.name.length > LIMITS.name) {
+      report(where, `has a name of over ${LIMITS.name} characters`);
+      continue;
+    }
     const bytes = readFileSync(join(folder, entry.name));
     if (bytes.length === 0 || bytes.length > LIMITS.file) {
       report(where, `has to be 1 to ${LIMITS.file} bytes`);
@@ -79,6 +103,14 @@ function readTemplate(folder, id, report) {
     const text = decode(bytes);
     if (text === null) {
       report(where, "isn't UTF-8 text");
+      continue;
+    }
+    if (text.trim() === "") {
+      report(where, "is empty");
+      continue;
+    }
+    if (startsLikePicture(bytes)) {
+      report(where, "starts like a picture, so it can't be read as text");
       continue;
     }
     for (const problem of checkText(entry.name, text)) report(where, problem);
@@ -171,7 +203,7 @@ function parseField(key, value) {
     return isPlain(value, LIMITS[key])
       ? { result: value }
       : {
-          problem: `has to be plain text of at most ${LIMITS[key]} characters`,
+          problem: `has to be plain text of at most ${LIMITS[key]} characters, with one space between words`,
         };
   }
 
@@ -193,7 +225,7 @@ function parseField(key, value) {
 function isPlain(text, length) {
   return (
     /^[\p{L}\p{N}]/u.test(text) &&
-    !/: | #|:$|\s$/.test(text) &&
+    !/: | #|:$| {2}|\s$/.test(text) &&
     text.length <= length
   );
 }
@@ -247,6 +279,13 @@ export function checkText(fileName, text) {
   if (/\S{201}/.test(text)) {
     problems.push("has over 200 characters in a row without a space");
   }
+  const { emptyLines, spaces } = LIMITS;
+  if (new RegExp(`^(?: *\\n){${emptyLines + 1}}`, "m").test(text)) {
+    problems.push(`has more than ${emptyLines} empty lines in a row`);
+  }
+  if (new RegExp(` {${spaces + 1}}`).test(text)) {
+    problems.push(`has more than ${spaces} spaces in a row`);
+  }
   // These two can write an address in a way that the checks below don't see.
   if (text.includes("\\")) problems.push("has a backslash");
   for (const [entity, name] of text.matchAll(/&(?:#|([a-z][a-z\d]*);)/gi)) {
@@ -258,8 +297,6 @@ export function checkText(fileName, text) {
   if (/\b(?:javascript|vbscript|mailto):|\bdata:[a-z]+\//i.test(text)) {
     problems.push("has a javascript:, mailto: or data: address");
   }
-  if (text.includes("<!--")) problems.push("has a comment that is not shown");
-
   const tags = [...text.matchAll(/<\/?([a-z][^\s/>]*)/gi)].map(
     ([, tag]) => tag,
   );
@@ -268,16 +305,40 @@ export function checkText(fileName, text) {
       if (!TAGS.has(tag)) problems.push(`<${tag}> can't be used`);
     }
     if (
-      /\bon[a-z]+\s*=|http-equiv|url\(|@import|display:\s*none|visibility:\s*hidden/i.test(
-        text,
-      )
+      /\bon[a-z]+\s*=|http-equiv|url\(|@import/i.test(text) ||
+      HIDES.test(text)
     ) {
       problems.push("has something that runs, loads or hides something");
     }
+    problems.push(...checkTags(text));
   } else if (tags.length > 0) {
     problems.push("has HTML in it, which is only for .html files");
+  } else if (/<[!?]/.test(text)) {
+    problems.push("has a comment that is not shown");
   }
   if (fileName.endsWith(".md")) problems.push(...checkMarkdown(text));
+  return problems;
+}
+
+/** Browsers read more as a tag or a comment than people expect. */
+function checkTags(text) {
+  const problems = [];
+  if (
+    text.includes("/*") ||
+    /<(?:[!?]|\/(?![a-z]))/i.test(text.replace(DOCTYPE, ""))
+  ) {
+    problems.push("has a comment that is not shown");
+  }
+  for (const { index } of text.matchAll(/<\/?[a-z]/gi)) {
+    const [tag] = TAG.exec(text.slice(index)) ?? [];
+    const line = text.slice(0, index).split("\n").length;
+    if (!tag) {
+      // A browser takes a line break out of an address, and then it is another.
+      problems.push(`line ${line} has a tag that doesn't end on that line`);
+    } else if (/[\s"'/]hidden\b/i.test(tag)) {
+      problems.push(`line ${line} has something hidden`);
+    }
+  }
   return problems;
 }
 
@@ -305,12 +366,21 @@ function checkMarkdown(text) {
     fields.replace(/[^\n]/g, ""),
   );
   body.split("\n").forEach((line, index) => {
-    const isFence = line.trimStart().startsWith("```");
+    const at = `line ${index + 1}`;
+    // Only in this form, so that it is clear what is code. Markdown doesn't show
+    // what comes after the first word.
+    const isFence = inCode ? line === "```" : /^```[a-z]*$/.test(line);
     if (isFence) inCode = !inCode;
-    else if (!inCode) {
-      const at = `line ${index + 1}`;
+    else if (/```|~~~/.test(line)) {
+      problems.push(
+        `${at} has to begin with \`\`\` and at most one word after it, such as \`\`\`csv`,
+      );
+    } else if (!inCode) {
       // Markdown keeps these to itself, so nobody who reads the page sees them.
-      if (/^\s*\[[^\]]*\]:/.test(line)) problems.push(`${at} isn't shown`);
+      // They can also be in a list or a quote.
+      if (/^(?:\s|[-*+>]|\d+[.)])*\[[^\]]*\]:/.test(line)) {
+        problems.push(`${at} isn't shown`);
+      }
       // Back Office shows every line break.
       const startsSomething = /^\s*(?:[-*] |\d+\. |#{1,4} |> |\|)/.test(line);
       if (before.trim() && line.trim() && !startsSomething) {
@@ -333,6 +403,13 @@ function decode(bytes) {
   } catch {
     return null;
   }
+}
+
+/** The kinds that can also be UTF-8. Nobody can read such a file in Back Office. */
+function startsLikePicture(bytes) {
+  return /^(?:GIF8[79]a|RIFF[^]{4}WEBP|[^]{4}ftypavi[fs])/.test(
+    bytes.toString("latin1", 0, 12),
+  );
 }
 
 /** The same on every machine, whatever its language. */

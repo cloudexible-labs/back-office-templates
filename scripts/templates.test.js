@@ -128,6 +128,8 @@ test("fields that are missing, unknown, twice or wrong are refused", () => {
     [FIELDS.replace("A title", '"A title"'), /title: has to be plain text/],
     [FIELDS.replace("A title", "One: two"), /title: has to be plain text/],
     [FIELDS.replace("A title", "a".repeat(LIMITS.title + 1)), /title: /],
+    [FIELDS.replace("A title", "A  title"), /title: .* one space/],
+    [FIELDS.replace("needs: []", "needs: [Code  (read)]"), /needs: "Code  /],
     [FIELDS.replace("needs: []", "needs: Code"), /needs: has to be \[a list/],
     [FIELDS.replace("needs: []", "needs: [Code,More]"), /needs: "Code,More"/],
     [FIELDS.replace("two-words", "Two words"), /labels: "Two words"/],
@@ -153,7 +155,7 @@ test("ordinary text and pages are fine", () => {
       "template.md",
       template(
         FIELDS,
-        "# One\n\n- Two – “three” é 日本\n- Four\n\n| a |\n| --- |\n\n```\na\nb\n```",
+        "# One\n\n- Two – “three” é 日本\n- Four\n\n| a |\n| --- |\n\n```csv\na\nb\n```\n\n- [ ] Five\n\n\n\nSix",
       ),
     ),
     [],
@@ -161,7 +163,7 @@ test("ordinary text and pages are fine", () => {
   assert.deepEqual(
     checkText(
       "page.html",
-      '<!doctype html>\n<p style="color: #fff">A &amp; B <a href="https://example.com/a">me@example.com</a></p>',
+      '<!doctype html>\n<p style="color: #fff; font-size: 0.5em; opacity: 0.8">A &amp; B <a href="https://example.com/a">me@example.com</a></p>',
     ),
     [],
   );
@@ -193,6 +195,18 @@ test("text that hides something or leads elsewhere is refused", () => {
     "Fine <!-- and this -->",
     "Fine <b>bold</b>",
     "[//]: # (not shown)",
+    "- [note]: example.com 'Not shown'",
+    "> 1. [note]: example.com 'Not shown'",
+    "```txt Not shown\na\n```",
+    "- ```txt Not shown",
+    "~~~ Not shown",
+    // Still in the code, so what comes after isn't.
+    "```\n```txt\n[note]: example.com\n```",
+    "<!Not shown>",
+    "<?Not shown?>",
+    `One${"\n".repeat(5)}two`,
+    `One${"\n  ".repeat(5)}two`,
+    `One${" ".repeat(41)}two`,
     "One line\nand the rest of it",
   ];
   for (const text of texts) {
@@ -211,6 +225,20 @@ test("a page can't run, load, send or hide anything", () => {
     '<meta http-equiv="refresh" content="0">',
     "<style>p { background: url(a) }</style>",
     '<p style="display:none">a</p>',
+    '<p style="font-size : 0px">a</p>',
+    '<p style="font:0/0 a">a</p>',
+    '<p style="opacity:0.0">a</p>',
+    "<p hidden>a</p>",
+    '<p class="a"hidden>a</p>',
+    '<p class=a" hidden id=">a</p>',
+    '<a href="https://example.com\n.example.org">a</a>',
+    '<a href="/\n/example.org">a</a>',
+    "<a\nhref='/'>a</a>",
+    "<!Not shown>",
+    "<!doctype html><!doctype not shown>",
+    "<?Not shown?>",
+    "</ Not shown>",
+    "<style>/* Not shown */</style>",
   ]) {
     assert.ok(checkText("page.html", text).length > 0, text);
   }
@@ -273,6 +301,25 @@ test("folders with something wrong are refused", (t) => {
       },
       /a\/b.txt: has to be/,
     ],
+    [
+      { "a/template.md": template(FIELDS, "See `b.txt`."), "a/b.txt": " \n" },
+      /a\/b.txt: is empty/,
+    ],
+    [
+      {
+        "a/template.md": template(FIELDS, "See `b.txt`."),
+        "a/b.txt": "GIF89a is a picture",
+      },
+      /a\/b.txt: starts like a picture/,
+    ],
+    [
+      { [`${"a".repeat(101)}/template.md`]: template() },
+      /has a name of over 100/,
+    ],
+    [
+      { "a/template.md": template(), [`a/${"b".repeat(97)}.txt`]: "Hi" },
+      /has a name of over 100/,
+    ],
   ];
   for (const [files, expected] of cases) {
     const { templates, problems } = read(t, files);
@@ -289,4 +336,5 @@ test("folders with something wrong are refused", (t) => {
 test("an index that is too large is refused", () => {
   const content = "a".repeat(LIMITS.index);
   assert.match(toIndex([{ content }]).problem, /over/);
+  assert.match(toIndex(Array(201).fill({})).problem, /at most 200/);
 });

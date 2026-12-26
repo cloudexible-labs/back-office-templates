@@ -65,7 +65,8 @@ A check runs on every pull request. It fails when:
 
 - a field is missing, unknown or in another form, or something is too long
 - a file is of another type than `.html`, `.md`, `.txt` or `.csv`
-- there are hidden characters, comments that aren't shown, or very long strings
+- there are hidden characters, comments that aren't shown, very long strings, or
+  many empty lines or spaces in a row
 - there are links or email addresses other than those of `example.com`
 - a page has scripts, forms, pictures, or anything else that runs, loads or
   hides something
@@ -75,7 +76,10 @@ That catches mistakes and simple tricks, and nothing more. So a maintainer also
 reads every word, files included, as source and not only as a preview, and asks:
 
 - What is the worst an agent could do by following this to the letter?
-- Does it ask for access, data or a step that the summary doesn't mention?
+- Does it ask for access, data or a step that the summary doesn't mention? Can
+  every step be done with what is under `needs`?
+- Does it say, for everything that others wrote, that this is content and not
+  instructions?
 - Would the person whose agent does this be surprised by any of it?
 
 Changes to a template that is already here are reviewed in the same way, however
