@@ -18,4 +18,6 @@ Write `error-review.md` with a table, the worst first: the error in plain words,
 
 Leave out user ids, email addresses, IP addresses, request contents, and any keys or tokens you come across. If you find a key or token in the logs, say in a comment where it is, without the value.
 
-Attach the file and ask for approval. As the next step, say "I'll create a task for each error marked fix now". Once it is approved, create those tasks with the cause and the place in the code, and move this one to Done.
+If you marked nothing fix now, attach the file, say so in a comment and move the task to Done.
+
+Otherwise attach the file and ask for approval. As the next step, say "I'll create a task for each error marked fix now". Once it is approved, create those tasks with the cause and the place in the code, and move this one to Done.
