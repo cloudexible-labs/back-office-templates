@@ -20,9 +20,10 @@ board you install inside your Convex app.
 
 ## Using one
 
-Support for templates in Back Office is being built. Until then, copy the text
-under the fields of a `template.md` into a new task, add the files next to it,
-and set when it repeats.
+In your Back Office, open **Templates**. The ones here are under "Public
+templates". Open one, read it, and choose **Copy and use it**. The copy is
+yours: you or your agent can change it, and later changes here don't reach it.
+You can also ask your agent to find one and copy it for you.
 
 - **Read it first**, files included. It is a set of instructions that your agent
   will follow with your access.
